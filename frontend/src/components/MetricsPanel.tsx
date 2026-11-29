@@ -6,6 +6,9 @@ interface Props {
   runs: RunRecord[];
   stats: MetricsStats;
   onClear: () => void;
+  isLoading?: boolean;
+  loadError?: string | null;
+  onRetry?: () => void;
 }
 
 const ms = (value: number | null) => (value === null ? "-" : `${value} ms`);
@@ -13,7 +16,24 @@ const ms = (value: number | null) => (value === null ? "-" : `${value} ms`);
 const formatTime = (ts: number) =>
   new Date(ts).toLocaleTimeString("en-GB", { hour12: false });
 
-export default function MetricsPanel({ runs, stats, onClear }: Props) {
+export default function MetricsPanel({ runs, stats, onClear, isLoading, loadError, onRetry }: Props) {
+  if (isLoading) {
+    return <div className="console-empty metrics-empty">Loading metrics from the backend...</div>;
+  }
+
+  if (loadError) {
+    return (
+      <div className="console-empty metrics-empty metrics-error">
+        <p>{loadError}</p>
+        {onRetry && (
+          <button className="clear-btn metrics-retry" onClick={onRetry}>
+            Retry
+          </button>
+        )}
+      </div>
+    );
+  }
+
   if (runs.length === 0) {
     return (
       <div className="console-empty metrics-empty">

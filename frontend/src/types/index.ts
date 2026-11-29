@@ -26,3 +26,20 @@ export interface RunRecord {
   executionTimeMs: number;
   timestamp: number;
 }
+
+export interface BackendMetrics {
+  totalRuns: number;
+  successRate: number;
+  avgMs: number;
+  fastestMs: number | null;
+  slowestMs: number | null;
+  lastMs: number | null;
+}
+
+export interface ExecutionHistoryItem {
+  id: string;
+  language: string;
+  status: string;
+  executionTime: number;
+  createdAt: string;
+}

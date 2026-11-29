@@ -10,11 +10,23 @@ interface Props {
   runs: RunRecord[];
   stats: MetricsStats;
   onClearMetrics: () => void;
+  isLoading?: boolean;
+  loadError?: string | null;
+  onRetryMetrics?: () => void;
 }
 
 type PanelTab = "console" | "metrics";
 
-export default function BottomPanel({ lines, onClearConsole, runs, stats, onClearMetrics }: Props) {
+export default function BottomPanel({
+  lines,
+  onClearConsole,
+  runs,
+  stats,
+  onClearMetrics,
+  isLoading,
+  loadError,
+  onRetryMetrics,
+}: Props) {
   const [active, setActive] = useState<PanelTab>("console");
 
   return (
@@ -38,7 +50,14 @@ export default function BottomPanel({ lines, onClearConsole, runs, stats, onClea
         {active === "console" ? (
           <Console lines={lines} onClear={onClearConsole} />
         ) : (
-          <MetricsPanel runs={runs} stats={stats} onClear={onClearMetrics} />
+          <MetricsPanel
+            runs={runs}
+            stats={stats}
+            onClear={onClearMetrics}
+            isLoading={isLoading}
+            loadError={loadError}
+            onRetry={onRetryMetrics}
+          />
         )}
       </div>
     </div>

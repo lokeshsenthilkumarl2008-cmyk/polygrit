@@ -399,6 +399,20 @@ body {
   padding: 16px;
 }
 
+.metrics-error {
+  color: #f48771;
+  font-style: normal;
+}
+
+.metrics-error p {
+  margin: 0 0 10px;
+}
+
+.metrics-retry {
+  color: #ffffff;
+  border-color: #007acc;
+}
+
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));

@@ -44,7 +44,7 @@ export default function App() {
   const [lines, setLines] = useState<ConsoleLine[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [lastRunMs, setLastRunMs] = useState<number | null>(null);
-    const { runs, recordRun, clearRuns } = useMetrics();
+  const { runs, recordRun, clearRuns, isLoading, loadError, retryLoad } = useMetrics();
   const stats = computeStats(runs);
 
   const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
@@ -176,6 +176,9 @@ export default function App() {
               runs={runs}
               stats={stats}
               onClearMetrics={clearRuns}
+              isLoading={isLoading}
+              loadError={loadError}
+              onRetryMetrics={retryLoad}
             />
           }
         />

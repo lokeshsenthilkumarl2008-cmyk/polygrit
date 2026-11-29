@@ -1,4 +1,10 @@
-import type { ExecuteRequest, ExecuteResponse, ExecutionStatus } from "../types";
+import type {
+  BackendMetrics,
+  ExecuteRequest,
+  ExecuteResponse,
+  ExecutionHistoryItem,
+  ExecutionStatus,
+} from "../types";
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
@@ -12,6 +18,28 @@ export class ApiError extends Error {
     this.name = "ApiError";
     this.kind = kind;
   }
+}
+
+async function responseError(response: Response, action: string): Promise<ApiError> {
+  const body = await response.text();
+  let detail = body;
+
+  if (body) {
+    try {
+      const parsed: unknown = JSON.parse(body);
+      if (typeof parsed === "object" && parsed !== null && "error" in parsed) {
+        const error = parsed.error;
+        if (typeof error === "string") detail = error;
+      }
+    } catch {
+      // Keep plain-text backend error responses as-is.
+    }
+  }
+
+  return new ApiError(
+    "http",
+    `${action} (${response.status})${detail ? `: ${detail}` : "."}`
+  );
 }
 
 const STATUS_MAP: Record<string, ExecutionStatus> = {
@@ -89,6 +117,31 @@ export async function executeCode(req: ExecuteRequest): Promise<ExecuteResponse>
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function fetchExecutionHistory(): Promise<ExecutionHistoryItem[]> {
+  const response = await fetch(`${API_URL}/api/history`);
+  if (!response.ok) throw await responseError(response, "Could not load execution history");
+
+  const data: unknown = await response.json();
+  if (!Array.isArray(data)) throw new ApiError("invalid", "Backend returned invalid history data.");
+  return data as ExecutionHistoryItem[];
+}
+
+export async function fetchBackendMetrics(): Promise<BackendMetrics> {
+  const response = await fetch(`${API_URL}/api/history/metrics`);
+  if (!response.ok) throw await responseError(response, "Could not load backend metrics");
+
+  const data: unknown = await response.json();
+  if (typeof data !== "object" || data === null) {
+    throw new ApiError("invalid", "Backend returned invalid metrics data.");
+  }
+  return data as BackendMetrics;
+}
+
+export async function clearExecutionHistory(): Promise<void> {
+  const response = await fetch(`${API_URL}/api/history`, { method: "DELETE" });
+  if (!response.ok) throw await responseError(response, "Could not clear execution history");
 }
 
 // MOCK: backend ke bina testing ke liye. VITE_USE_MOCK=true par chalta hai.

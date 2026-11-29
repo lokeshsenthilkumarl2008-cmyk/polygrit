@@ -9,6 +9,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Service
 public class ExecutionHistoryService {
@@ -44,5 +46,37 @@ public class ExecutionHistoryService {
             throw new ResourceNotFoundException("Execution history not found: " + id);
         }
         historyRepository.deleteById(id);
+    }
+
+    public void deleteAll() {
+        historyRepository.deleteAll();
+    }
+
+    public Map<String, Object> getMetrics() {
+        List<ExecutionHistory> history = findAll();
+        long totalRuns = history.size();
+        long successfulRuns = history.stream()
+                .filter(item -> "COMPLETED".equalsIgnoreCase(item.getStatus()))
+                .count();
+        long averageTime = totalRuns == 0
+                ? 0
+                : history.stream().mapToLong(ExecutionHistory::getExecutionTime).sum() / totalRuns;
+        Long fastestTime = history.stream()
+                .map(ExecutionHistory::getExecutionTime)
+                .min(Long::compareTo)
+                .orElse(null);
+        Long slowestTime = history.stream()
+                .map(ExecutionHistory::getExecutionTime)
+                .max(Long::compareTo)
+                .orElse(null);
+
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("totalRuns", totalRuns);
+        metrics.put("successRate", totalRuns == 0 ? 0 : Math.round(successfulRuns * 100.0 / totalRuns));
+        metrics.put("avgMs", averageTime);
+        metrics.put("fastestMs", fastestTime);
+        metrics.put("slowestMs", slowestTime);
+        metrics.put("lastMs", totalRuns == 0 ? null : history.get(0).getExecutionTime());
+        return metrics;
     }
 }
