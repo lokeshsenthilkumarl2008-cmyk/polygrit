@@ -227,13 +227,34 @@ body {
   gap: 8px;
   padding: 8px 12px 8px 16px;
   font-size: 13px;
+  font-family: inherit;
   color: #aaaaaa;
   background: #2d2d2d;
-  border-top: 2px solid transparent;
-  border-right: 1px solid #252526;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
+  text-align: left;
+}
+
+.tab-item {
+  display: flex;
+  align-items: stretch;
+  background: #2d2d2d;
+  border-top: 2px solid transparent;
+  border-right: 1px solid #252526;
+}
+
+.tab-item.active {
+  background: #1e1e1e;
+  border-top-color: #007acc;
+}
+
+.tab-item:hover {
+  background: #323233;
 }
 
 .tab:hover {
@@ -242,8 +263,7 @@ body {
 
 .tab.active {
   color: #ffffff;
-  background: #1e1e1e;
-  border-top-color: #007acc;
+  background: transparent;
 }
 
 .tab-close {
