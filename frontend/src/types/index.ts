@@ -43,3 +43,12 @@ export interface ExecutionHistoryItem {
   executionTime: number;
   createdAt: string;
 }
+export interface ComparisonResult {
+  id: number;
+  language: Language;
+  status: ExecutionStatus;
+  polyglotMs: number;
+  restMs: number;
+  speedup: number;
+  timestamp: number;
+}

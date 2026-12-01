@@ -1,6 +1,8 @@
 import { useState } from "react";
 import CodeEditor from "./components/CodeEditor";
 import BottomPanel from "./components/BottomPanel";
+import { useComparison } from "./hooks/useComparison";
+import { runComparison } from "./services/comparison";
 // import Console from "./components/Console";
 import Header from "./components/Header";
 import SplitPane from "./components/SplitPane";
@@ -45,6 +47,8 @@ export default function App() {
   const [isRunning, setIsRunning] = useState(false);
   const [lastRunMs, setLastRunMs] = useState<number | null>(null);
   const { runs, recordRun, clearRuns, isLoading, loadError, retryLoad } = useMetrics();
+    const { results, isComparing, setIsComparing, addResult, clearResults } = useComparison();
+
   const stats = computeStats(runs);
 
   const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
@@ -139,6 +143,26 @@ export default function App() {
     }
   };
 
+    // ---- Polyglot vs REST comparison ----
+  const handleCompare = async () => {
+    if (isComparing || isRunning) return;
+
+    if (!tab.content.trim()) {
+      addLine("warning", "Editor is empty. Write some code first.");
+      return;
+    }
+
+    setIsComparing(true);
+    try {
+      const result = await runComparison({ language: tab.language, code: tab.content });
+      addResult(result);
+    } catch (err) {
+      addLine("error", `Comparison failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    } finally {
+      setIsComparing(false);
+    }
+  };
+
   return (
     <div className="ide">
       <Header
@@ -179,6 +203,10 @@ export default function App() {
               isLoading={isLoading}
               loadError={loadError}
               onRetryMetrics={retryLoad}
+              comparisons={results}
+              isComparing={isComparing}
+              onCompare={handleCompare}
+              onClearComparisons={clearResults}
             />
           }
         />

@@ -1,8 +1,9 @@
 import { useState } from "react";
+import ComparisonPanel from "./ComparisonPanel";
 import Console from "./Console";
 import MetricsPanel from "./MetricsPanel";
 import type { MetricsStats } from "../utils/metrics";
-import type { ConsoleLine, RunRecord } from "../types";
+import type { ComparisonResult, ConsoleLine, RunRecord } from "../types";
 
 interface Props {
   lines: ConsoleLine[];
@@ -10,12 +11,16 @@ interface Props {
   runs: RunRecord[];
   stats: MetricsStats;
   onClearMetrics: () => void;
-  isLoading?: boolean;
-  loadError?: string | null;
-  onRetryMetrics?: () => void;
+  isLoading: boolean;
+  loadError: string | null;
+  onRetryMetrics: () => void;
+  comparisons: ComparisonResult[];
+  isComparing: boolean;
+  onCompare: () => void;
+  onClearComparisons: () => void;
 }
 
-type PanelTab = "console" | "metrics";
+type PanelTab = "console" | "metrics" | "compare";
 
 export default function BottomPanel({
   lines,
@@ -26,6 +31,10 @@ export default function BottomPanel({
   isLoading,
   loadError,
   onRetryMetrics,
+  comparisons,
+  isComparing,
+  onCompare,
+  onClearComparisons,
 }: Props) {
   const [active, setActive] = useState<PanelTab>("console");
 
@@ -45,11 +54,17 @@ export default function BottomPanel({
           Metrics
           {runs.length > 0 && <span className="panel-badge">{runs.length}</span>}
         </button>
+        <button
+          className={`panel-tab ${active === "compare" ? "active" : ""}`}
+          onClick={() => setActive("compare")}
+        >
+          Compare
+          {comparisons.length > 0 && <span className="panel-badge">{comparisons.length}</span>}
+        </button>
       </div>
       <div className="panel-content">
-        {active === "console" ? (
-          <Console lines={lines} onClear={onClearConsole} />
-        ) : (
+        {active === "console" && <Console lines={lines} onClear={onClearConsole} />}
+        {active === "metrics" && (
           <MetricsPanel
             runs={runs}
             stats={stats}
@@ -57,6 +72,14 @@ export default function BottomPanel({
             isLoading={isLoading}
             loadError={loadError}
             onRetry={onRetryMetrics}
+          />
+        )}
+        {active === "compare" && (
+          <ComparisonPanel
+            results={comparisons}
+            isComparing={isComparing}
+            onCompare={onCompare}
+            onClear={onClearComparisons}
           />
         )}
       </div>
