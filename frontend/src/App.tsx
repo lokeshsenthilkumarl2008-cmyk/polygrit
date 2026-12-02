@@ -207,6 +207,7 @@ export default function App() {
               isComparing={isComparing}
               onCompare={handleCompare}
               onClearComparisons={clearResults}
+                            isRunning={isRunning}
             />
           }
         />

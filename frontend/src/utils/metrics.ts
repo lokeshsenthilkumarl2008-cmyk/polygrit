@@ -34,3 +34,29 @@ export function computeStats(runs: RunRecord[]): MetricsStats {
     lastMs: times[times.length - 1],
   };
 }
+export interface LanguageStats {
+  language: string;
+  runs: number;
+  avgMs: number;
+  successRate: number;
+}
+
+export function computeByLanguage(runs: RunRecord[]): LanguageStats[] {
+  const groups = new Map<string, RunRecord[]>();
+  runs.forEach((r) => {
+    const list = groups.get(r.language) ?? [];
+    list.push(r);
+    groups.set(r.language, list);
+  });
+
+  return Array.from(groups.entries()).map(([language, list]) => {
+    const total = list.reduce((sum, r) => sum + r.executionTimeMs, 0);
+    const ok = list.filter((r) => r.status === "SUCCESS").length;
+    return {
+      language,
+      runs: list.length,
+      avgMs: Math.round(total / list.length),
+      successRate: Math.round((ok / list.length) * 100),
+    };
+  });
+}

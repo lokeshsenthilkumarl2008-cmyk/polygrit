@@ -584,3 +584,51 @@ body {
     width: 90px;
   }
 }
+/* Metrics actions */
+.metrics-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Live running dot */
+.live-dot {
+  width: 7px;
+  height: 7px;
+  background: #0e9f4f;
+  border-radius: 50%;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+/* Trend chart */
+.trend-wrapper {
+  margin-bottom: 4px;
+}
+
+.trend-chart {
+  display: block;
+  width: 100%;
+  height: 70px;
+  background: #252526;
+  border: 1px solid #333333;
+  border-radius: 4px;
+}
+
+.trend-bar {
+  transition: height 0.3s ease;
+}
+
+.fill-success { fill: #4ec9b0; }
+.fill-error,
+.fill-memory_exceeded { fill: #f48771; }
+.fill-timeout { fill: #cca700; }
+
+.trend-caption {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #6a6a6a;
+}

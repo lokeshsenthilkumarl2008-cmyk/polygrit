@@ -18,6 +18,7 @@ interface Props {
   isComparing: boolean;
   onCompare: () => void;
   onClearComparisons: () => void;
+  isRunning: boolean;
 }
 
 type PanelTab = "console" | "metrics" | "compare";
@@ -35,6 +36,7 @@ export default function BottomPanel({
   isComparing,
   onCompare,
   onClearComparisons,
+  isRunning,
 }: Props) {
   const [active, setActive] = useState<PanelTab>("console");
 
@@ -42,19 +44,23 @@ export default function BottomPanel({
     <div className="bottom-panel">
       <div className="panel-tabs">
         <button
+          type="button"
           className={`panel-tab ${active === "console" ? "active" : ""}`}
           onClick={() => setActive("console")}
         >
           Console
         </button>
         <button
+          type="button"
           className={`panel-tab ${active === "metrics" ? "active" : ""}`}
           onClick={() => setActive("metrics")}
         >
           Metrics
+          {isRunning && <span className="live-dot" title="Running..." />}
           {runs.length > 0 && <span className="panel-badge">{runs.length}</span>}
         </button>
         <button
+          type="button"
           className={`panel-tab ${active === "compare" ? "active" : ""}`}
           onClick={() => setActive("compare")}
         >
