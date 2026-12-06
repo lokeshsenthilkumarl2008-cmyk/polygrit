@@ -632,3 +632,95 @@ body {
   font-size: 11px;
   color: #6a6a6a;
 }
+
+/* Save button */
+.save-btn {
+  padding: 5px 16px;
+  background: #0e639c;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.save-btn:hover:not(:disabled) {
+  background: #1177bb;
+}
+
+.save-btn:disabled {
+  background: #555555;
+  cursor: not-allowed;
+}
+
+/* Scripts list */
+.scripts-header {
+  margin-top: 0;
+}
+
+.scripts-error {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  color: #f48771;
+  background: #3a2321;
+  border: 1px solid #5a3a36;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.scripts-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.script-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #2d2d2d;
+  border-left: 3px solid transparent;
+}
+
+.script-item:hover {
+  background: #252526;
+}
+
+.script-item.current {
+  border-left-color: #007acc;
+  background: #252a30;
+}
+
+.script-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.script-name {
+  font-size: 13px;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.script-meta {
+  font-size: 11px;
+  color: #6a6a6a;
+}
+
+.script-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.clear-btn.danger:hover {
+  color: #f48771;
+  border-color: #f48771;
+}

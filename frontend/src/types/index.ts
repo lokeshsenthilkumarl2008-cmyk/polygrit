@@ -52,3 +52,16 @@ export interface ComparisonResult {
   speedup: number;
   timestamp: number;
 }
+export interface SavedScript {
+  id: string;
+  name: string;
+  language: Language;
+  code: string;
+  updatedAt: number;
+}
+
+export interface SaveScriptInput {
+  name: string;
+  language: Language;
+  code: string;
+}

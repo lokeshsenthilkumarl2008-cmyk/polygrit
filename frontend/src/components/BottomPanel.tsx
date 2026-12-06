@@ -2,8 +2,9 @@ import { useState } from "react";
 import ComparisonPanel from "./ComparisonPanel";
 import Console from "./Console";
 import MetricsPanel from "./MetricsPanel";
+import ScriptsPanel from "./ScriptsPanel";
 import type { MetricsStats } from "../utils/metrics";
-import type { ComparisonResult, ConsoleLine, RunRecord } from "../types";
+import type { ComparisonResult, ConsoleLine, RunRecord, SavedScript } from "../types";
 
 interface Props {
   lines: ConsoleLine[];
@@ -19,9 +20,16 @@ interface Props {
   onCompare: () => void;
   onClearComparisons: () => void;
   isRunning: boolean;
+  scripts: SavedScript[];
+  scriptsLoading: boolean;
+  scriptsError: string | null;
+  activeScriptId: string | null;
+  onOpenScript: (script: SavedScript) => void;
+  onDeleteScript: (id: string) => void;
+  onRefreshScripts: () => void;
 }
 
-type PanelTab = "console" | "metrics" | "compare";
+type PanelTab = "console" | "metrics" | "compare" | "scripts";
 
 export default function BottomPanel({
   lines,
@@ -37,6 +45,13 @@ export default function BottomPanel({
   onCompare,
   onClearComparisons,
   isRunning,
+  scripts,
+  scriptsLoading,
+  scriptsError,
+  activeScriptId,
+  onOpenScript,
+  onDeleteScript,
+  onRefreshScripts,
 }: Props) {
   const [active, setActive] = useState<PanelTab>("console");
 
@@ -44,14 +59,12 @@ export default function BottomPanel({
     <div className="bottom-panel">
       <div className="panel-tabs">
         <button
-          type="button"
           className={`panel-tab ${active === "console" ? "active" : ""}`}
           onClick={() => setActive("console")}
         >
           Console
         </button>
         <button
-          type="button"
           className={`panel-tab ${active === "metrics" ? "active" : ""}`}
           onClick={() => setActive("metrics")}
         >
@@ -60,12 +73,18 @@ export default function BottomPanel({
           {runs.length > 0 && <span className="panel-badge">{runs.length}</span>}
         </button>
         <button
-          type="button"
           className={`panel-tab ${active === "compare" ? "active" : ""}`}
           onClick={() => setActive("compare")}
         >
           Compare
           {comparisons.length > 0 && <span className="panel-badge">{comparisons.length}</span>}
+        </button>
+        <button
+          className={`panel-tab ${active === "scripts" ? "active" : ""}`}
+          onClick={() => setActive("scripts")}
+        >
+          Scripts
+          {scripts.length > 0 && <span className="panel-badge">{scripts.length}</span>}
         </button>
       </div>
       <div className="panel-content">
@@ -86,6 +105,17 @@ export default function BottomPanel({
             isComparing={isComparing}
             onCompare={onCompare}
             onClear={onClearComparisons}
+          />
+        )}
+        {active === "scripts" && (
+          <ScriptsPanel
+            scripts={scripts}
+            isLoading={scriptsLoading}
+            error={scriptsError}
+            activeScriptId={activeScriptId}
+            onOpen={onOpenScript}
+            onDelete={onDeleteScript}
+            onRefresh={onRefreshScripts}
           />
         )}
       </div>

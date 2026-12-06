@@ -1,6 +1,7 @@
 import { useState } from "react";
 import CodeEditor from "./components/CodeEditor";
 import BottomPanel from "./components/BottomPanel";
+import { useScripts } from "./hooks/useScripts";
 import { useComparison } from "./hooks/useComparison";
 import { runComparison } from "./services/comparison";
 // import Console from "./components/Console";
@@ -12,13 +13,14 @@ import { useMetrics } from "./hooks/useMetrics";
 import { computeStats } from "./utils/metrics";
 import { LANGUAGES } from "./constants/languages";
 import { ApiError, executeCode } from "./services/api";
-import type { ConsoleLine, Language } from "./types";
+import type { ConsoleLine, Language ,SavedScript } from "./types";
 
 interface EditorTab {
   id: string;
   name: string;
   language: Language;
   content: string;
+  savedId?: string;
 }
 
 const extOf = (language: Language) => LANGUAGES[language as keyof typeof LANGUAGES].ext;
@@ -47,7 +49,17 @@ export default function App() {
   const [isRunning, setIsRunning] = useState(false);
   const [lastRunMs, setLastRunMs] = useState<number | null>(null);
   const { runs, recordRun, clearRuns, isLoading, loadError, retryLoad } = useMetrics();
-    const { results, isComparing, setIsComparing, addResult, clearResults } = useComparison();
+  const { results, isComparing, setIsComparing, addResult, clearResults } = useComparison();
+    const {
+    scripts,
+    isLoading: scriptsLoading,
+    error: scriptsError,
+    refresh: refreshScripts,
+    save: saveToStore,
+    remove: removeFromStore,
+  } = useScripts();
+  const [isSaving, setIsSaving] = useState(false);
+    
 
   const stats = computeStats(runs);
 
@@ -162,6 +174,64 @@ export default function App() {
       setIsComparing(false);
     }
   };
+    // ---- Save / load scripts ----
+  const errorMessage = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
+
+  const handleSave = async () => {
+    if (isSaving) return;
+    if (!tab.content.trim()) {
+      addLine("warning", "Nothing to save. Editor is empty.");
+      return;
+    }
+
+    const tabId = tab.id;
+    const existingId =
+      tab.savedId && scripts.some((s) => s.id === tab.savedId) ? tab.savedId : undefined;
+
+    setIsSaving(true);
+    try {
+      const saved = await saveToStore(
+        { name: tab.name, language: tab.language, code: tab.content },
+        existingId
+      );
+      setTabs((prev) => prev.map((t) => (t.id === tabId ? { ...t, savedId: saved.id } : t)));
+      addLine("info", `${existingId ? "Updated" : "Saved"} ${saved.name}`);
+    } catch (err) {
+      addLine("error", `Save failed: ${errorMessage(err)}`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleOpenScript = (script: SavedScript) => {
+    // Script pehle se kisi tab mein khula hai to wahi tab dikhao
+    const open = tabs.find((t) => t.savedId === script.id);
+    if (open) {
+      setActiveId(open.id);
+      setCursor({ line: 1, column: 1 });
+      return;
+    }
+    const newTab: EditorTab = {
+      ...createTab(script.language, script.name),
+      content: script.code,
+      savedId: script.id,
+    };
+    setTabs((prev) => [...prev, newTab]);
+    setActiveId(newTab.id);
+    setCursor({ line: 1, column: 1 });
+    addLine("info", `Opened ${script.name}`);
+  };
+
+  const handleDeleteScript = async (id: string) => {
+    try {
+      await removeFromStore(id);
+      // Jis tab ka script delete hua, use "unsaved" bana do (code tab mein rehta hai)
+      setTabs((prev) => prev.map((t) => (t.savedId === id ? { ...t, savedId: undefined } : t)));
+      addLine("info", "Script deleted");
+    } catch (err) {
+      addLine("error", `Delete failed: ${errorMessage(err)}`);
+    }
+  };
 
   return (
     <div className="ide">
@@ -170,6 +240,8 @@ export default function App() {
         onLanguageChange={handleLanguageChange}
         onRun={handleRun}
         isRunning={isRunning}
+                onSave={handleSave}
+        isSaving={isSaving}
       />
       <main className="editor-area">
         <SplitPane
@@ -189,6 +261,7 @@ export default function App() {
                   onChange={(content) => updateActive({ content })}
                   onCursorChange={(line, column) => setCursor({ line, column })}
                   onRun={handleRun}
+                                    onSave={handleSave}
                 />
               </div>
             </>
@@ -208,6 +281,13 @@ export default function App() {
               onCompare={handleCompare}
               onClearComparisons={clearResults}
                             isRunning={isRunning}
+                                          scripts={scripts}
+              scriptsLoading={scriptsLoading}
+              scriptsError={scriptsError}
+              activeScriptId={tab.savedId ?? null}
+              onOpenScript={handleOpenScript}
+              onDeleteScript={handleDeleteScript}
+              onRefreshScripts={refreshScripts}
             />
           }
         />

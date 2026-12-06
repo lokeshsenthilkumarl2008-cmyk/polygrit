@@ -12,14 +12,20 @@ interface Props {
   onChange: (value: string) => void;
   onCursorChange: (line: number, column: number) => void;
   onRun: () => void;
+    onSave: () => void;
 }
 
-export default function CodeEditor({ tab, onChange, onCursorChange, onRun }: Props) {
+export default function CodeEditor({ tab, onChange, onCursorChange, onRun,onSave }: Props) {
   // Ref rakhne se Monaco hamesha latest onRun call karta hai
   const runRef = useRef(onRun);
   useEffect(() => {
     runRef.current = onRun;
   }, [onRun]);
+
+    const saveRef = useRef(onSave);
+  useEffect(() => {
+    saveRef.current = onSave;
+  }, [onSave]);
 
   const handleMount: OnMount = (editor, monaco) => {
     editor.onDidChangeCursorPosition((e) => {
@@ -27,6 +33,8 @@ export default function CodeEditor({ tab, onChange, onCursorChange, onRun }: Pro
     });
     // Ctrl+Enter (Mac par Cmd+Enter) se code run karo
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current());
+        // Ctrl+S (Mac par Cmd+S) se script save karo
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current());
   };
 
   return (
