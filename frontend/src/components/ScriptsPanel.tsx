@@ -36,15 +36,20 @@ export default function ScriptsPanel({
           {isLoading ? "Loading..." : "Refresh"}
         </button>
       </div>
-
-      {error && <div className="scripts-error">{error}</div>}
-
-      {!isLoading && !error && scripts.length === 0 && (
-        <div className="console-empty metrics-empty">
-          No saved scripts yet. Press Save or Ctrl+S in the editor to store your code.
+              {error && (
+        <div className="scripts-error">
+          <span>{error}</span>
+          <button className="clear-btn" onClick={onRefresh}>
+            Retry
+          </button>
         </div>
       )}
 
+      {isLoading && scripts.length === 0 && !error && (
+        <div className="console-empty metrics-empty">Loading scripts...</div>
+      )}
+
+      
       <ul className="scripts-list">
         {scripts.map((s) => (
           <li key={s.id} className={`script-item ${s.id === activeScriptId ? "current" : ""}`}>

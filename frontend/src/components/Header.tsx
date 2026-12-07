@@ -8,6 +8,7 @@ interface Props {
   isRunning: boolean;
   onSave: () => void;
   isSaving: boolean;
+  isDirty: boolean;
 }
 
 export default function Header({
@@ -17,6 +18,7 @@ export default function Header({
   isRunning,
   onSave,
   isSaving,
+  isDirty,
 }: Props) {
   return (
     <header className="header">
@@ -27,7 +29,12 @@ export default function Header({
       <div className="header-actions">
         <label htmlFor="lang">Language</label>
         <LanguageSelector value={language} onChange={onLanguageChange} />
-        <button className="save-btn" onClick={onSave} disabled={isSaving} title="Save (Ctrl+S)">
+        <button
+          className={`save-btn ${isDirty ? "dirty" : ""}`}
+          onClick={onSave}
+          disabled={isSaving}
+          title={isDirty ? "Unsaved changes (Ctrl+S)" : "Save (Ctrl+S)"}
+        >
           {isSaving ? "Saving..." : "Save"}
         </button>
         <button className="run-btn" onClick={onRun} disabled={isRunning} title="Run (Ctrl+Enter)">

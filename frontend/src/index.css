@@ -724,3 +724,134 @@ body {
   color: #f48771;
   border-color: #f48771;
 }
+/* Unsaved indicators */
+.tab-dirty {
+  color: #cca700;
+  font-size: 10px;
+}
+
+.save-btn.dirty::after {
+  content: " \25CF";
+  color: #ffd54f;
+}
+
+/* Scripts error with Retry */
+.scripts-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Toasts */
+.toast-container {
+  position: fixed;
+  right: 16px;
+  bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 1000;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  max-width: 360px;
+  padding: 8px 12px;
+  background: #252526;
+  color: #ffffff;
+  border: 1px solid #3c3c3c;
+  border-left: 4px solid #007acc;
+  border-radius: 4px;
+  font-size: 13px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  animation: toast-in 0.2s ease;
+}
+
+.toast.success { border-left-color: #0e9f4f; }
+.toast.error { border-left-color: #f48771; }
+
+.toast-message {
+  flex: 1;
+}
+
+.toast-close {
+  background: transparent;
+  border: none;
+  color: #999999;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  color: #ffffff;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Confirm dialog */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 2000;
+}
+
+.dialog {
+  width: min(380px, 90vw);
+  padding: 18px 20px;
+  background: #252526;
+  border: 1px solid #454545;
+  border-radius: 6px;
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.dialog p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cccccc;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dialog-btn {
+  padding: 5px 14px;
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid #555555;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dialog-btn:hover {
+  border-color: #888888;
+}
+
+.dialog-btn.danger {
+  background: #a1260d;
+  border-color: #a1260d;
+}
+
+.dialog-btn.danger:hover {
+  background: #c0341a;
+}

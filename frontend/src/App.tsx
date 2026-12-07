@@ -1,19 +1,21 @@
-import { useState } from "react";
-import CodeEditor from "./components/CodeEditor";
+import { useEffect, useRef, useState } from "react";
 import BottomPanel from "./components/BottomPanel";
-import { useScripts } from "./hooks/useScripts";
-import { useComparison } from "./hooks/useComparison";
-import { runComparison } from "./services/comparison";
-// import Console from "./components/Console";
+import CodeEditor from "./components/CodeEditor";
+import ConfirmDialog from "./components/ConfirmDialog";
 import Header from "./components/Header";
 import SplitPane from "./components/SplitPane";
 import StatusBar from "./components/StatusBar";
 import TabBar from "./components/TabBar";
-import { useMetrics } from "./hooks/useMetrics";
-import { computeStats } from "./utils/metrics";
+import ToastContainer from "./components/ToastContainer";
 import { LANGUAGES } from "./constants/languages";
+import { useComparison } from "./hooks/useComparison";
+import { useMetrics } from "./hooks/useMetrics";
+import { useScripts } from "./hooks/useScripts";
+import { useToasts } from "./hooks/useToasts";
 import { ApiError, executeCode } from "./services/api";
-import type { ConsoleLine, Language ,SavedScript } from "./types";
+import { runComparison } from "./services/comparison";
+import { computeStats } from "./utils/metrics";
+import type { ConsoleLine, Language, SavedScript } from "./types";
 
 interface EditorTab {
   id: string;
@@ -21,6 +23,19 @@ interface EditorTab {
   language: Language;
   content: string;
   savedId?: string;
+  savedContent?: string;
+}
+
+interface Draft {
+  tabs: EditorTab[];
+  activeId: string;
+}
+
+interface PendingConfirm {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  onConfirm: () => void;
 }
 
 const extOf = (language: Language) => LANGUAGES[language as keyof typeof LANGUAGES].ext;
@@ -31,7 +46,8 @@ let lineId = 0;
 
 const createTab = (language: Language, name?: string): EditorTab => {
   const id = `tab-${tabCounter}`;
-  const defaultName = tabCounter === 1 ? `main.${extOf(language)}` : `script${tabCounter}.${extOf(language)}`;
+  const defaultName =
+    tabCounter === 1 ? `main.${extOf(language)}` : `script${tabCounter}.${extOf(language)}`;
   tabCounter += 1;
   return { id, name: name ?? defaultName, language, content: starterOf(language) };
 };
@@ -39,18 +55,67 @@ const createTab = (language: Language, name?: string): EditorTab => {
 // "main.py" -> "main.java"
 const withExtension = (name: string, ext: string) => `${name.replace(/\.[^.]+$/, "")}.${ext}`;
 
-const firstTab = createTab("python");
+// Tab mein save se alag changes hain ya nahi
+const isDirty = (t: EditorTab) =>
+  t.savedId !== undefined ? t.content !== t.savedContent : t.content !== starterOf(t.language);
+
+const errorMessage = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
+
+// ---- Draft autosave (browser localStorage) ----
+const DRAFT_KEY = "polyglotmesh.draft";
+
+function loadDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as Draft;
+    const valid =
+      Array.isArray(draft.tabs) &&
+      draft.tabs.length > 0 &&
+      draft.tabs.every(
+        (t) =>
+          t &&
+          typeof t.id === "string" &&
+          typeof t.name === "string" &&
+          typeof t.content === "string" &&
+          t.language in LANGUAGES
+      );
+    if (!valid) return null;
+    if (!draft.tabs.some((t) => t.id === draft.activeId)) draft.activeId = draft.tabs[0].id;
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
+let restoredFromDraft = false;
+
+const initial: Draft = (() => {
+  const draft = loadDraft();
+  if (draft) {
+    // Naye tabs ke ids purane ids se na takrayein
+    const highest = Math.max(...draft.tabs.map((t) => Number(t.id.replace("tab-", "")) || 0));
+    tabCounter = Math.max(tabCounter, highest + 1);
+    restoredFromDraft = true;
+    return draft;
+  }
+  const first = createTab("python");
+  return { tabs: [first], activeId: first.id };
+})();
 
 export default function App() {
-  const [tabs, setTabs] = useState<EditorTab[]>([firstTab]);
-  const [activeId, setActiveId] = useState(firstTab.id);
+  const [tabs, setTabs] = useState<EditorTab[]>(initial.tabs);
+  const [activeId, setActiveId] = useState(initial.activeId);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [lines, setLines] = useState<ConsoleLine[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [lastRunMs, setLastRunMs] = useState<number | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
+
   const { runs, recordRun, clearRuns, isLoading, loadError, retryLoad } = useMetrics();
   const { results, isComparing, setIsComparing, addResult, clearResults } = useComparison();
-    const {
+  const {
     scripts,
     isLoading: scriptsLoading,
     error: scriptsError,
@@ -58,12 +123,31 @@ export default function App() {
     save: saveToStore,
     remove: removeFromStore,
   } = useScripts();
-  const [isSaving, setIsSaving] = useState(false);
-    
+  const { toasts, showToast, dismiss } = useToasts();
 
   const stats = computeStats(runs);
-
   const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
+
+  // Draft autosave: typing rukne ke 0.5 sec baad save hota hai
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ tabs, activeId }));
+      } catch {
+        // storage full ya blocked ho to chup-chaap ignore karo
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [tabs, activeId]);
+
+  // Pichla session restore hua ho to ek baar batao
+  const restoreNotified = useRef(false);
+  useEffect(() => {
+    if (restoredFromDraft && !restoreNotified.current) {
+      restoreNotified.current = true;
+      showToast("info", "Restored your last session");
+    }
+  }, [showToast]);
 
   const updateActive = (patch: Partial<EditorTab>) => {
     setTabs((prev) => prev.map((t) => (t.id === tab.id ? { ...t, ...patch } : t)));
@@ -81,13 +165,27 @@ export default function App() {
     setCursor({ line: 1, column: 1 });
   };
 
-  const handleCloseTab = (id: string) => {
-    if (tabs.length === 1) return;
+  const closeTab = (id: string) => {
     const index = tabs.findIndex((t) => t.id === id);
     const remaining = tabs.filter((t) => t.id !== id);
     setTabs(remaining);
     if (id === tab.id) {
       setActiveId(remaining[Math.max(0, index - 1)].id);
+    }
+  };
+
+  const handleCloseTab = (id: string) => {
+    if (tabs.length === 1) return;
+    const target = tabs.find((t) => t.id === id);
+    if (target && isDirty(target)) {
+      setConfirm({
+        title: "Close tab?",
+        message: `"${target.name}" has unsaved changes. Close it anyway?`,
+        confirmLabel: "Close tab",
+        onConfirm: () => closeTab(id),
+      });
+    } else {
+      closeTab(id);
     }
   };
 
@@ -148,14 +246,14 @@ export default function App() {
           err.kind === "http" ? "Server error" : "Invalid response";
         addLine("error", `${label}: ${err.message}`);
       } else {
-        addLine("error", `Request failed: ${err instanceof Error ? err.message : "unknown error"}`);
+        addLine("error", `Request failed: ${errorMessage(err)}`);
       }
     } finally {
       setIsRunning(false);
     }
   };
 
-    // ---- Polyglot vs REST comparison ----
+  // ---- Polyglot vs REST comparison ----
   const handleCompare = async () => {
     if (isComparing || isRunning) return;
 
@@ -169,34 +267,42 @@ export default function App() {
       const result = await runComparison({ language: tab.language, code: tab.content });
       addResult(result);
     } catch (err) {
-      addLine("error", `Comparison failed: ${err instanceof Error ? err.message : "unknown error"}`);
+      addLine("error", `Comparison failed: ${errorMessage(err)}`);
     } finally {
       setIsComparing(false);
     }
   };
-    // ---- Save / load scripts ----
-  const errorMessage = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
 
+  // ---- Save / load scripts ----
   const handleSave = async () => {
     if (isSaving) return;
     if (!tab.content.trim()) {
-      addLine("warning", "Nothing to save. Editor is empty.");
+      showToast("error", "Nothing to save. Editor is empty.");
       return;
     }
 
     const tabId = tab.id;
+    const content = tab.content;
     const existingId =
       tab.savedId && scripts.some((s) => s.id === tab.savedId) ? tab.savedId : undefined;
+
+    if (existingId && !isDirty(tab)) {
+      showToast("info", "Already saved. No changes.");
+      return;
+    }
 
     setIsSaving(true);
     try {
       const saved = await saveToStore(
-        { name: tab.name, language: tab.language, code: tab.content },
+        { name: tab.name, language: tab.language, code: content },
         existingId
       );
-      setTabs((prev) => prev.map((t) => (t.id === tabId ? { ...t, savedId: saved.id } : t)));
-      addLine("info", `${existingId ? "Updated" : "Saved"} ${saved.name}`);
+      setTabs((prev) =>
+        prev.map((t) => (t.id === tabId ? { ...t, savedId: saved.id, savedContent: content } : t))
+      );
+      showToast("success", `${existingId ? "Updated" : "Saved"} ${saved.name}`);
     } catch (err) {
+      showToast("error", `Save failed: ${errorMessage(err)}`);
       addLine("error", `Save failed: ${errorMessage(err)}`);
     } finally {
       setIsSaving(false);
@@ -209,28 +315,50 @@ export default function App() {
     if (open) {
       setActiveId(open.id);
       setCursor({ line: 1, column: 1 });
+      showToast("info", `${script.name} is already open`);
       return;
     }
     const newTab: EditorTab = {
       ...createTab(script.language, script.name),
       content: script.code,
       savedId: script.id,
+      savedContent: script.code,
     };
     setTabs((prev) => [...prev, newTab]);
     setActiveId(newTab.id);
     setCursor({ line: 1, column: 1 });
-    addLine("info", `Opened ${script.name}`);
+    showToast("success", `Opened ${script.name}`);
   };
 
-  const handleDeleteScript = async (id: string) => {
+  const deleteScript = async (id: string) => {
     try {
       await removeFromStore(id);
-      // Jis tab ka script delete hua, use "unsaved" bana do (code tab mein rehta hai)
-      setTabs((prev) => prev.map((t) => (t.savedId === id ? { ...t, savedId: undefined } : t)));
-      addLine("info", "Script deleted");
+      // Delete hui script ke tab ka code tab mein rehta hai, bas "unsaved" ho jata hai
+      setTabs((prev) =>
+        prev.map((t) =>
+          t.savedId === id ? { ...t, savedId: undefined, savedContent: undefined } : t
+        )
+      );
+      showToast("success", "Script deleted");
     } catch (err) {
+      showToast("error", `Delete failed: ${errorMessage(err)}`);
       addLine("error", `Delete failed: ${errorMessage(err)}`);
     }
+  };
+
+  const handleDeleteScript = (id: string) => {
+    const script = scripts.find((s) => s.id === id);
+    setConfirm({
+      title: "Delete script?",
+      message: `"${script?.name ?? "This script"}" will be deleted permanently. Any open tab keeps its code.`,
+      confirmLabel: "Delete",
+      onConfirm: () => void deleteScript(id),
+    });
+  };
+
+  const handleConfirm = () => {
+    confirm?.onConfirm();
+    setConfirm(null);
   };
 
   return (
@@ -240,15 +368,16 @@ export default function App() {
         onLanguageChange={handleLanguageChange}
         onRun={handleRun}
         isRunning={isRunning}
-                onSave={handleSave}
+        onSave={handleSave}
         isSaving={isSaving}
+        isDirty={isDirty(tab)}
       />
       <main className="editor-area">
         <SplitPane
           top={
             <>
               <TabBar
-                tabs={tabs}
+                tabs={tabs.map((t) => ({ id: t.id, name: t.name, dirty: isDirty(t) }))}
                 activeId={tab.id}
                 onSelect={handleSelectTab}
                 onAdd={handleAddTab}
@@ -261,12 +390,12 @@ export default function App() {
                   onChange={(content) => updateActive({ content })}
                   onCursorChange={(line, column) => setCursor({ line, column })}
                   onRun={handleRun}
-                                    onSave={handleSave}
+                  onSave={handleSave}
                 />
               </div>
             </>
           }
-                    bottom={
+          bottom={
             <BottomPanel
               lines={lines}
               onClearConsole={() => setLines([])}
@@ -280,8 +409,8 @@ export default function App() {
               isComparing={isComparing}
               onCompare={handleCompare}
               onClearComparisons={clearResults}
-                            isRunning={isRunning}
-                                          scripts={scripts}
+              isRunning={isRunning}
+              scripts={scripts}
               scriptsLoading={scriptsLoading}
               scriptsError={scriptsError}
               activeScriptId={tab.savedId ?? null}
@@ -301,6 +430,16 @@ export default function App() {
         totalRuns={stats.totalRuns}
         avgMs={stats.avgMs}
       />
+      <ToastContainer toasts={toasts} onDismiss={dismiss} />
+      {confirm && (
+        <ConfirmDialog
+          title={confirm.title}
+          message={confirm.message}
+          confirmLabel={confirm.confirmLabel}
+          onConfirm={handleConfirm}
+          onCancel={() => setConfirm(null)}
+        />
+      )}
     </div>
   );
 }
