@@ -1,30 +1,54 @@
 # PolyglotMesh IDE (Frontend)
 
-A browser-based IDE built with React, TypeScript and Monaco Editor. It lets a developer write Java, Python and JavaScript code in tabs, run it through the backend execution API, and see the result in an output console.
+A browser-based IDE built with React, TypeScript and Monaco Editor. A developer can write Java, Python and JavaScript in tabs, run the code through the backend execution API, inspect performance metrics, compare Polyglot execution against a REST call, and save scripts for later.
 
 ## Features
 
-- Monaco Editor (same editor as VS Code) with syntax highlighting for Java, Python and JavaScript
+**Editor**
+- Monaco Editor (the editor used in VS Code) with syntax highlighting for Java, Python and JavaScript
 - Multiple tabs: add, rename (double-click) and close, each with its own code and language
-- Language selector with starter code for each language
-- Run button and `Ctrl+Enter` shortcut with a loading state
-- Resizable split-pane: editor on top, console below
-- Output console with timestamps, colored output, error and warning lines, Copy and Clear
-- Special messages for timeout (infinite loops) and memory-limit errors
-- Status bar with line, column, language and last run time
-- Connection, server and request-timeout error handling
-- Mock mode to work without the backend
+- Language selector with starter code
+- Run button and `Ctrl+Enter`, Save button and `Ctrl+S`
+- Resizable split pane: editor on top, panel below
+- Status bar with line, column, language, last run time, total runs and average time
+
+**Console tab**
+- Timestamped output with separate colors for output, info, warning and error lines
+- Timeout (infinite loop) and memory-limit warnings
+- Copy and Clear
+
+**Metrics tab**
+- Cards: last run, average, fastest, slowest, total runs, success rate
+- Execution trend chart of recent runs
+- Per-language breakdown and recent runs table
+- Live indicator while code is running
+- Export to CSV and Reset
+
+**Compare tab**
+- Runs the active tab's code and compares Polyglot execution time against a simulated REST call
+- Bar chart, speedup headline, averages and history table
+
+**Scripts tab**
+- Save, update, open and delete scripts
+- Opening a script that is already open switches to its tab
+
+**Workflow**
+- Unsaved-changes dot on tabs and on the Save button
+- Draft autosave: tabs and code come back after a page refresh
+- Toast messages for save, open and delete
+- Confirm dialogs before closing an unsaved tab and before deleting a script
+- Connection, server and timeout error handling with a Retry option for scripts
 
 ## Tech Stack
 
-React 18+, TypeScript, Vite, `@monaco-editor/react`, plain CSS
+React, TypeScript, Vite, `@monaco-editor/react`, plain CSS
 
 ## Getting Started
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env     # on Windows: copy .env.example .env
+cp .env.example .env     # Windows: copy .env.example .env
 npm run dev
 ```
 
@@ -35,17 +59,15 @@ Open http://localhost:5173
 | Variable | Default | Description |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:8080` | Base URL of the Spring Boot backend |
-| `VITE_USE_MOCK` | `false` | Set to `true` to use the built-in fake API |
+| `VITE_USE_MOCK` | `false` | `true` uses the built-in mock for execution and for script storage |
 
 Restart `npm run dev` after changing `.env`.
 
 ## API Contract
 
-The frontend expects this endpoint from the backend.
+### Execute code
 
 `POST {VITE_API_URL}/api/execute`
-
-Request:
 
 ```json
 { "language": "python", "code": "print('hi')" }
@@ -54,39 +76,58 @@ Request:
 Response:
 
 ```json
-{
-  "status": "SUCCESS",
-  "output": "hi\n",
-  "error": null,
-  "executionTimeMs": 12
-}
+{ "status": "SUCCESS", "output": "hi\n", "error": null, "executionTimeMs": 12 }
 ```
 
-`status` is one of `SUCCESS`, `ERROR`, `TIMEOUT`, `MEMORY_EXCEEDED`. The backend must allow CORS for `http://localhost:5173`.
+`status` is one of `SUCCESS`, `ERROR`, `TIMEOUT`, `MEMORY_EXCEEDED`. If field names differ, only `normalizeResponse` in `src/services/api.ts` needs to change.
 
-The API adapter in `src/services/api.ts` normalizes backend status and timing field names to this frontend contract.
+### Saved scripts
+
+| Method | Endpoint | Body | Returns |
+|---|---|---|---|
+| GET | `/api/scripts` | none | list of scripts |
+| POST | `/api/scripts` | `{ name, language, code }` | created script |
+| PUT | `/api/scripts/{id}` | `{ name, language, code }` | updated script |
+| DELETE | `/api/scripts/{id}` | none | 200 or 204 |
+
+A script looks like `{ id, name, language, code, updatedAt }`. If field names differ, only `normalize` in `src/services/scripts.ts` needs to change.
+
+The backend must allow CORS for `http://localhost:5173`.
 
 ## Mock Mode
 
-With `VITE_USE_MOCK=true` the app runs without a backend:
+With `VITE_USE_MOCK=true` the app works without a backend.
+
+Execution mock:
 
 | Code contains | Result |
 |---|---|
 | anything normal | success output |
 | `while True` / `while(true)` | TIMEOUT |
-| `raise` or `throw` | ERROR with stack trace |
+| `raise` or `throw` | ERROR with a stack trace |
 | `MEMORY_TEST` | MEMORY_EXCEEDED |
+
+Saved scripts are kept in the browser's localStorage in mock mode.
+
+## Important Notes
+
+- The REST time in the Compare tab is simulated for comparison. It stays a mock even with a real backend. The Polyglot time comes from `executionTimeMs`, which is a fake number in mock mode.
+- Draft autosave and mock scripts use browser localStorage. Clearing site data removes them.
 
 ## Project Structure
 
 ```
 src/
-  components/   Header, TabBar, CodeEditor, SplitPane, Console, StatusBar, LanguageSelector
+  components/   UI: Header, TabBar, CodeEditor, SplitPane, BottomPanel, Console,
+                MetricsPanel, ComparisonPanel, ScriptsPanel, StatusBar,
+                ToastContainer, ConfirmDialog and small helpers
+  hooks/        useMetrics, useComparison, useScripts, useToasts
+  services/     api.ts (execute), comparison.ts, scripts.ts
+  utils/        metrics.ts, exportCsv.ts
   constants/    language config and starter code
-  services/     api.ts (backend calls and mock)
   types/        shared TypeScript types
 ```
 
-## Backend integration status
+## Status
 
-The run action is connected to the integrated Spring Boot backend. Run counts and metrics remain frontend-local. Backend execution history and supported-language metadata are available but do not yet have frontend views. See [the backend README](../backend/README.md) for setup, API coverage, and current limitations.
+The frontend is complete and
