@@ -11,6 +11,8 @@ interface Props {
   isLoading?: boolean;
   loadError?: string | null;
   onRetry?: () => void;
+  onViewRun: (id: string) => void;
+  onDeleteRun: (id: string) => void;
 }
 
 const ms = (value: number | null) => (value === null ? "-" : `${value} ms`);
@@ -25,6 +27,8 @@ export default function MetricsPanel({
   isLoading = false,
   loadError,
   onRetry,
+  onViewRun,
+  onDeleteRun,
 }: Props) {
   if (isLoading) {
     return <div className="console-empty metrics-empty">Loading metrics from the backend...</div>;
@@ -117,6 +121,7 @@ export default function MetricsPanel({
             <th>Language</th>
             <th>Status</th>
             <th>Duration</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -126,6 +131,16 @@ export default function MetricsPanel({
               <td>{r.language}</td>
               <td className={`status-${r.status.toLowerCase()}`}>{r.status}</td>
               <td>{r.executionTimeMs} ms</td>
+              <td>
+                <span className="metrics-actions">
+                  <button className="clear-btn" onClick={() => onViewRun(r.historyId)}>
+                    View
+                  </button>
+                  <button className="clear-btn danger" onClick={() => onDeleteRun(r.historyId)}>
+                    Delete
+                  </button>
+                </span>
+              </td>
             </tr>
           ))}
         </tbody>

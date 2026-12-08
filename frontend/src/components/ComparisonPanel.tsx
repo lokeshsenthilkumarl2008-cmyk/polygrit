@@ -19,15 +19,15 @@ export default function ComparisonPanel({ results, isComparing, onCompare, onCle
   const latest = results[results.length - 1];
   const recent = [...results].reverse().slice(0, 5);
 
-  const avgPolyglot = average(results.map((r) => r.polyglotMs));
-  const avgRest = average(results.map((r) => r.restMs));
-  const avgSpeedup = Math.round((avgRest / Math.max(avgPolyglot, 1)) * 10) / 10;
+  const avgEngine = average(results.map((r) => r.engineMs));
+  const avgRequest = average(results.map((r) => r.requestMs));
+  const avgOverhead = Math.round((avgRequest / Math.max(avgEngine, 1)) * 10) / 10;
 
   return (
     <div className="metrics-panel">
       <div className="compare-toolbar">
         <button className="run-btn" onClick={onCompare} disabled={isComparing}>
-          {isComparing ? "Comparing..." : "Run comparison"}
+          {isComparing ? "Measuring..." : "Measure execution"}
         </button>
         {results.length > 0 && (
           <button className="clear-btn" onClick={onClear}>
@@ -35,25 +35,25 @@ export default function ComparisonPanel({ results, isComparing, onCompare, onCle
           </button>
         )}
         <span className="compare-note">
-          Runs the active tab's code. The REST time is simulated (mock) for comparison.
+          One backend run; compares engine time with measured end-to-end API response time.
         </span>
       </div>
 
       {!latest ? (
         <div className="console-empty metrics-empty">
-          No comparison yet. Click "Run comparison" to compare Polyglot vs a REST call.
+          No measurements yet. Measure the active tab's code to compare engine time and API response time.
         </div>
       ) : (
         <>
           <div className="compare-headline">
-            Polyglot was <strong>{latest.speedup}x</strong> faster on the last run ({latest.language})
+            The full request took <strong>{latest.overheadFactor}x</strong> engine time ({latest.language})
           </div>
-          <ComparisonChart polyglotMs={latest.polyglotMs} restMs={latest.restMs} />
+          <ComparisonChart engineMs={latest.engineMs} requestMs={latest.requestMs} />
 
           <div className="metrics-grid compare-cards">
-            <MetricCard label="Avg Polyglot" value={`${avgPolyglot} ms`} tone="good" />
-            <MetricCard label="Avg REST (mock)" value={`${avgRest} ms`} tone="bad" />
-            <MetricCard label="Avg speedup" value={`${avgSpeedup}x`} />
+            <MetricCard label="Avg engine time" value={`${avgEngine} ms`} tone="good" />
+            <MetricCard label="Avg request time" value={`${avgRequest} ms`} tone="bad" />
+            <MetricCard label="Avg overhead factor" value={`${avgOverhead}x`} />
             <MetricCard label="Comparisons" value={String(results.length)} />
           </div>
 
@@ -65,9 +65,9 @@ export default function ComparisonPanel({ results, isComparing, onCompare, onCle
               <tr>
                 <th>Time</th>
                 <th>Language</th>
-                <th>Polyglot</th>
-                <th>REST (mock)</th>
-                <th>Speedup</th>
+                <th>Engine</th>
+                <th>API request</th>
+                <th>Overhead</th>
               </tr>
             </thead>
             <tbody>
@@ -75,9 +75,9 @@ export default function ComparisonPanel({ results, isComparing, onCompare, onCle
                 <tr key={r.id}>
                   <td>{formatTime(r.timestamp)}</td>
                   <td>{r.language}</td>
-                  <td>{r.polyglotMs} ms</td>
-                  <td>{r.restMs} ms</td>
-                  <td>{r.speedup}x</td>
+                  <td>{r.engineMs} ms</td>
+                  <td>{r.requestMs} ms</td>
+                  <td>{r.overheadFactor}x</td>
                 </tr>
               ))}
             </tbody>

@@ -21,6 +21,7 @@ export interface ConsoleLine {
 }
 export interface RunRecord {
   id: number;
+  historyId: string;
   language: Language;
   status: ExecutionStatus;
   executionTimeMs: number;
@@ -38,18 +39,21 @@ export interface BackendMetrics {
 
 export interface ExecutionHistoryItem {
   id: string;
-  language: string;
-  status: string;
-  executionTime: number;
-  createdAt: string;
+  language: Language;
+  status: ExecutionStatus;
+  executionTimeMs: number;
+  timestamp: number;
+  code: string;
+  output: string;
+  error: string | null;
 }
 export interface ComparisonResult {
   id: number;
   language: Language;
   status: ExecutionStatus;
-  polyglotMs: number;
-  restMs: number;
-  speedup: number;
+  engineMs: number;
+  requestMs: number;
+  overheadFactor: number;
   timestamp: number;
 }
 export interface SavedScript {

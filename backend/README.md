@@ -8,9 +8,10 @@ The backend is a single Spring Boot application based on the `role-2-graalvm-eng
 - `GET /api/execute/languages` and `GET /api/execute/languages/{language}` expose supported-language metadata.
 - `GET /api/test` and `GET /api/service-test` retain Developer 1's backend/service smoke endpoints.
 - Every execution is saved to MongoDB.
-- `GET /api/history`, `GET /api/history/{id}`, and `DELETE /api/history/{id}` expose the existing execution-history feature.
+- `GET /api/history`, `GET /api/history/metrics`, `GET /api/history/{id}`, `DELETE /api/history/{id}`, and `DELETE /api/history` expose execution history and metrics.
+- `GET /api/scripts`, `POST /api/scripts`, `PUT /api/scripts/{id}`, and `DELETE /api/scripts/{id}` provide MongoDB-backed saved-script CRUD.
 
-The frontend currently calls only `POST /api/execute`. Its metrics and run counts are still held in frontend state. History browsing and language metadata are available in the backend but are pending frontend work.
+The frontend executes through `POST /api/execute`, reads persisted run history for metrics, and uses the scripts API for saved-script CRUD. The execution-history API also supports list, metrics, individual lookup, and deletion. Language metadata endpoints remain available for other clients.
 
 ## Source branch integration
 
@@ -59,7 +60,7 @@ Keep `VITE_API_URL=http://localhost:8080` and `VITE_USE_MOCK=false` in `frontend
 
 ## Integration boundary and safety
 
-The history endpoints are not connected to a frontend history view yet. The retained main-branch runtime/security components and Docker helper are also not part of the current HTTP execution path.
+The frontend metrics table reads persisted history, supports loading an individual run's code/output/error, and can delete an individual run or clear all history. The retained main-branch runtime/security components and Docker helper are also not part of the current HTTP execution path.
 
 The current Java executor starts `javac` and `java` as local child processes. The GraalVM guest contexts restrict host access for JavaScript and Python, but guest memory and CPU limits are not enforced by the current HTTP execution path. The retained runtime module uses Graal's `CONSTRAINED` policy; its memory/thread limits are not available in the Community runtime used here. This application is a local development integration, not a production-grade multi-tenant code-execution service. Do not expose it to untrusted users or bind it to a public interface until the Docker sandbox is implemented and the execution boundary is independently reviewed.
 

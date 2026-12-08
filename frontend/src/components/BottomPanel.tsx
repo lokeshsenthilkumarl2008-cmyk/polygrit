@@ -15,6 +15,8 @@ interface Props {
   isLoading: boolean;
   loadError: string | null;
   onRetryMetrics: () => void;
+  onViewRun: (id: string) => void;
+  onDeleteRun: (id: string) => void;
   comparisons: ComparisonResult[];
   isComparing: boolean;
   onCompare: () => void;
@@ -40,6 +42,8 @@ export default function BottomPanel({
   isLoading,
   loadError,
   onRetryMetrics,
+  onViewRun,
+  onDeleteRun,
   comparisons,
   isComparing,
   onCompare,
@@ -97,6 +101,8 @@ export default function BottomPanel({
             isLoading={isLoading}
             loadError={loadError}
             onRetry={onRetryMetrics}
+            onViewRun={onViewRun}
+            onDeleteRun={onDeleteRun}
           />
         )}
         {active === "compare" && (

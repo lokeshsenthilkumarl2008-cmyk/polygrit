@@ -1,6 +1,6 @@
 # PolyglotMesh IDE (Frontend)
 
-A browser-based IDE built with React, TypeScript and Monaco Editor. A developer can write Java, Python and JavaScript in tabs, run the code through the backend execution API, inspect performance metrics, compare Polyglot execution against a REST call, and save scripts for later.
+A browser-based IDE built with React, TypeScript and Monaco Editor. A developer can write Java, Python and JavaScript in tabs, run the code through the backend execution API, inspect persisted performance metrics, compare engine execution with request latency, and save scripts for later.
 
 ## Features
 
@@ -21,12 +21,13 @@ A browser-based IDE built with React, TypeScript and Monaco Editor. A developer 
 - Cards: last run, average, fastest, slowest, total runs, success rate
 - Execution trend chart of recent runs
 - Per-language breakdown and recent runs table
+- View full execution details or delete individual history records
 - Live indicator while code is running
 - Export to CSV and Reset
 
 **Compare tab**
-- Runs the active tab's code and compares Polyglot execution time against a simulated REST call
-- Bar chart, speedup headline, averages and history table
+- Runs the active tab's code once and compares backend engine time with measured end-to-end API response time
+- Bar chart, request-overhead factor, averages and session history table
 
 **Scripts tab**
 - Save, update, open and delete scripts
@@ -86,13 +87,13 @@ Response:
 | Method | Endpoint | Body | Returns |
 |---|---|---|---|
 | GET | `/api/scripts` | none | list of scripts |
-| POST | `/api/scripts` | `{ name, language, code }` | created script |
+| POST | `/api/scripts` | `{ name, language, code }` | created script (201) |
 | PUT | `/api/scripts/{id}` | `{ name, language, code }` | updated script |
 | DELETE | `/api/scripts/{id}` | none | 200 or 204 |
 
 A script looks like `{ id, name, language, code, updatedAt }`. If field names differ, only `normalize` in `src/services/scripts.ts` needs to change.
 
-The backend must allow CORS for `http://localhost:5173`.
+The backend allows CORS for `http://localhost:5173` and `http://127.0.0.1:5173`, including `PUT` for script updates.
 
 ## Mock Mode
 
@@ -111,7 +112,7 @@ Saved scripts are kept in the browser's localStorage in mock mode.
 
 ## Important Notes
 
-- The REST time in the Compare tab is simulated for comparison. It stays a mock even with a real backend. The Polyglot time comes from `executionTimeMs`, which is a fake number in mock mode.
+- Compare values are real only when `VITE_USE_MOCK=false`; mock mode returns simulated execution values.
 - Draft autosave and mock scripts use browser localStorage. Clearing site data removes them.
 
 ## Project Structure

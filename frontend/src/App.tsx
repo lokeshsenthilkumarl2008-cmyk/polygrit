@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import BottomPanel from "./components/BottomPanel";
 import CodeEditor from "./components/CodeEditor";
 import ConfirmDialog from "./components/ConfirmDialog";
+import ExecutionDetailsDialog from "./components/ExecutionDetailsDialog";
 import Header from "./components/Header";
 import SplitPane from "./components/SplitPane";
 import StatusBar from "./components/StatusBar";
@@ -12,10 +13,15 @@ import { useComparison } from "./hooks/useComparison";
 import { useMetrics } from "./hooks/useMetrics";
 import { useScripts } from "./hooks/useScripts";
 import { useToasts } from "./hooks/useToasts";
-import { ApiError, executeCode } from "./services/api";
+import {
+  ApiError,
+  deleteExecutionHistoryItem,
+  executeCode,
+  fetchExecutionHistoryItem,
+} from "./services/api";
 import { runComparison } from "./services/comparison";
 import { computeStats } from "./utils/metrics";
-import type { ConsoleLine, Language, SavedScript } from "./types";
+import type { ConsoleLine, ExecutionHistoryItem, Language, SavedScript } from "./types";
 
 interface EditorTab {
   id: string;
@@ -112,8 +118,13 @@ export default function App() {
   const [lastRunMs, setLastRunMs] = useState<number | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
+  const [historyDetails, setHistoryDetails] = useState<{
+    item: ExecutionHistoryItem | null;
+    isLoading: boolean;
+    error: string | null;
+  } | null>(null);
 
-  const { runs, recordRun, clearRuns, isLoading, loadError, retryLoad } = useMetrics();
+  const { runs, clearRuns, isLoading, loadError, retryLoad } = useMetrics();
   const { results, isComparing, setIsComparing, addResult, clearResults } = useComparison();
   const {
     scripts,
@@ -225,7 +236,7 @@ export default function App() {
     try {
       const res = await executeCode({ language: tab.language, code: tab.content });
       setLastRunMs(res.executionTimeMs);
-      recordRun(tab.language, res.status, res.executionTimeMs);
+      retryLoad();
 
       if (res.output) addLine("output", res.output);
 
@@ -361,6 +372,51 @@ export default function App() {
     setConfirm(null);
   };
 
+  const handleClearMetrics = async () => {
+    try {
+      await clearRuns();
+      showToast("success", "Execution history cleared");
+    } catch (err) {
+      showToast("error", `Could not clear execution history: ${errorMessage(err)}`);
+      addLine("error", `Could not clear execution history: ${errorMessage(err)}`);
+    }
+  };
+
+  const handleViewRun = async (id: string) => {
+    setHistoryDetails({ item: null, isLoading: true, error: null });
+    try {
+      const item = await fetchExecutionHistoryItem(id);
+      setHistoryDetails({ item, isLoading: false, error: null });
+    } catch (err) {
+      setHistoryDetails({
+        item: null,
+        isLoading: false,
+        error: `Could not load execution details: ${errorMessage(err)}`,
+      });
+    }
+  };
+
+  const deleteHistoryItem = async (id: string) => {
+    try {
+      await deleteExecutionHistoryItem(id);
+      setHistoryDetails((current) => (current?.item?.id === id ? null : current));
+      retryLoad();
+      showToast("success", "Execution deleted");
+    } catch (err) {
+      showToast("error", `Delete failed: ${errorMessage(err)}`);
+      addLine("error", `Delete failed: ${errorMessage(err)}`);
+    }
+  };
+
+  const handleDeleteRun = (id: string) => {
+    setConfirm({
+      title: "Delete execution?",
+      message: "This execution will be permanently removed from history.",
+      confirmLabel: "Delete",
+      onConfirm: () => void deleteHistoryItem(id),
+    });
+  };
+
   return (
     <div className="ide">
       <Header
@@ -401,10 +457,12 @@ export default function App() {
               onClearConsole={() => setLines([])}
               runs={runs}
               stats={stats}
-              onClearMetrics={clearRuns}
+              onClearMetrics={() => void handleClearMetrics()}
               isLoading={isLoading}
               loadError={loadError}
               onRetryMetrics={retryLoad}
+              onViewRun={handleViewRun}
+              onDeleteRun={handleDeleteRun}
               comparisons={results}
               isComparing={isComparing}
               onCompare={handleCompare}
@@ -438,6 +496,14 @@ export default function App() {
           confirmLabel={confirm.confirmLabel}
           onConfirm={handleConfirm}
           onCancel={() => setConfirm(null)}
+        />
+      )}
+      {historyDetails && (
+        <ExecutionDetailsDialog
+          item={historyDetails.item}
+          isLoading={historyDetails.isLoading}
+          error={historyDetails.error}
+          onClose={() => setHistoryDetails(null)}
         />
       )}
     </div>

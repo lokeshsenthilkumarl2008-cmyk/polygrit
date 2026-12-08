@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
-import type { ExecutionStatus, Language, RunRecord } from "../types";
+import type { RunRecord } from "../types";
 import {
   clearExecutionHistory,
   fetchExecutionHistory,
 } from "../services/api";
-
-let runId = 0;
 
 export function useMetrics() {
   const [runs, setRuns] = useState<RunRecord[]>([]);
@@ -16,25 +14,17 @@ export function useMetrics() {
   useEffect(() => {
     let active = true;
 
-    setIsLoading(true);
-    setLoadError(null);
     fetchExecutionHistory()
       .then((history) => {
         if (!active) return;
         const records = history
           .map((item, index): RunRecord => ({
             id: index + 1,
-            language: item.language as Language,
-            status:
-              item.status === "COMPLETED"
-                ? "SUCCESS"
-                : item.status === "TIMEOUT"
-                  ? "TIMEOUT"
-                  : item.status === "MEMORY_EXCEEDED"
-                    ? "MEMORY_EXCEEDED"
-                    : "ERROR",
-            executionTimeMs: item.executionTime,
-            timestamp: Date.parse(item.createdAt) || Date.now(),
+            historyId: item.id,
+            language: item.language,
+            status: item.status,
+            executionTimeMs: item.executionTimeMs,
+            timestamp: item.timestamp,
           }))
           .sort((a, b) => a.timestamp - b.timestamp);
         setRuns(records);
@@ -52,17 +42,10 @@ export function useMetrics() {
     };
   }, [refreshKey]);
 
-  const retryLoad = () => setRefreshKey((key) => key + 1);
-
-  const recordRun = (
-    language: Language,
-    status: ExecutionStatus,
-    executionTimeMs: number
-  ) => {
-    setRuns((prev) => [
-      ...prev,
-      { id: ++runId, language, status, executionTimeMs, timestamp: Date.now() },
-    ]);
+  const retryLoad = () => {
+    setIsLoading(true);
+    setLoadError(null);
+    setRefreshKey((key) => key + 1);
   };
 
   const clearRuns = async () => {
@@ -70,5 +53,5 @@ export function useMetrics() {
     setRuns([]);
   };
 
-  return { runs, recordRun, clearRuns, isLoading, loadError, retryLoad };
+  return { runs, clearRuns, isLoading, loadError, retryLoad };
 }

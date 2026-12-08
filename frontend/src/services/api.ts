@@ -9,6 +9,7 @@ import type {
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 const REQUEST_TIMEOUT_MS = 180000;
+const STANDARD_REQUEST_TIMEOUT_MS = 10000;
 
 export class ApiError extends Error {
   kind: "network" | "timeout" | "http" | "invalid";
@@ -40,6 +41,25 @@ async function responseError(response: Response, action: string): Promise<ApiErr
     "http",
     `${action} (${response.status})${detail ? `: ${detail}` : "."}`
   );
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit | undefined,
+  action: string
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), STANDARD_REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError("timeout", `${action} timed out.`);
+    }
+    throw new ApiError("network", `Could not reach the backend (${API_URL}).`);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const STATUS_MAP: Record<string, ExecutionStatus> = {
@@ -119,28 +139,114 @@ export async function executeCode(req: ExecuteRequest): Promise<ExecuteResponse>
   }
 }
 
+function normalizeHistoryItem(item: unknown): ExecutionHistoryItem {
+  if (typeof item !== "object" || item === null || Array.isArray(item)) {
+    throw new ApiError("invalid", "Backend returned an invalid execution history item.");
+  }
+
+  const history = item as Record<string, unknown>;
+  const language = history.language;
+  const status =
+    typeof history.status === "string" ? STATUS_MAP[history.status.toUpperCase()] : undefined;
+  const timestamp = typeof history.createdAt === "string" ? Date.parse(history.createdAt) : NaN;
+  if (
+    typeof history.id !== "string" ||
+    (language !== "java" && language !== "python" && language !== "javascript") ||
+    !status ||
+    typeof history.executionTime !== "number" ||
+    !Number.isFinite(history.executionTime) ||
+    history.executionTime < 0 ||
+    !Number.isFinite(timestamp) ||
+    typeof history.code !== "string" ||
+    typeof history.output !== "string" ||
+    (history.error !== null && typeof history.error !== "string")
+  ) {
+    throw new ApiError("invalid", "Backend returned an invalid execution history item.");
+  }
+
+  return {
+    id: history.id,
+    language,
+    status,
+    executionTimeMs: history.executionTime,
+    timestamp,
+    code: history.code,
+    output: history.output,
+    error: history.error,
+  };
+}
+
 export async function fetchExecutionHistory(): Promise<ExecutionHistoryItem[]> {
-  const response = await fetch(`${API_URL}/api/history`);
+  const response = await fetchWithTimeout(
+    `${API_URL}/api/history`,
+    undefined,
+    "Loading execution history"
+  );
   if (!response.ok) throw await responseError(response, "Could not load execution history");
 
   const data: unknown = await response.json();
   if (!Array.isArray(data)) throw new ApiError("invalid", "Backend returned invalid history data.");
-  return data as ExecutionHistoryItem[];
+  return data.map(normalizeHistoryItem);
+}
+
+export async function fetchExecutionHistoryItem(id: string): Promise<ExecutionHistoryItem> {
+  const response = await fetchWithTimeout(
+    `${API_URL}/api/history/${encodeURIComponent(id)}`,
+    undefined,
+    "Loading execution details"
+  );
+  if (!response.ok) throw await responseError(response, "Could not load execution details");
+  return normalizeHistoryItem(await response.json());
+}
+
+export async function deleteExecutionHistoryItem(id: string): Promise<void> {
+  const response = await fetchWithTimeout(
+    `${API_URL}/api/history/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    "Deleting execution history item"
+  );
+  if (!response.ok) throw await responseError(response, "Could not delete execution history item");
 }
 
 export async function fetchBackendMetrics(): Promise<BackendMetrics> {
-  const response = await fetch(`${API_URL}/api/history/metrics`);
+  const response = await fetchWithTimeout(
+    `${API_URL}/api/history/metrics`,
+    undefined,
+    "Loading backend metrics"
+  );
   if (!response.ok) throw await responseError(response, "Could not load backend metrics");
 
   const data: unknown = await response.json();
-  if (typeof data !== "object" || data === null) {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
     throw new ApiError("invalid", "Backend returned invalid metrics data.");
   }
-  return data as BackendMetrics;
+  const metrics = data as Record<string, unknown>;
+  if (
+    typeof metrics.totalRuns !== "number" ||
+    typeof metrics.successRate !== "number" ||
+    typeof metrics.avgMs !== "number" ||
+    (metrics.fastestMs !== null && typeof metrics.fastestMs !== "number") ||
+    (metrics.slowestMs !== null && typeof metrics.slowestMs !== "number") ||
+    (metrics.lastMs !== null && typeof metrics.lastMs !== "number")
+  ) {
+    throw new ApiError("invalid", "Backend returned metrics with invalid fields.");
+  }
+  return {
+    totalRuns: metrics.totalRuns,
+    successRate: metrics.successRate,
+    avgMs: metrics.avgMs,
+    fastestMs: metrics.fastestMs,
+    slowestMs: metrics.slowestMs,
+    lastMs: metrics.lastMs,
+  };
 }
 
 export async function clearExecutionHistory(): Promise<void> {
-  const response = await fetch(`${API_URL}/api/history`, { method: "DELETE" });
+  const response = await fetchWithTimeout(
+    `${API_URL}/api/history`,
+    { method: "DELETE" },
+    "Clearing execution history"
+  );
   if (!response.ok) throw await responseError(response, "Could not clear execution history");
 }
 
@@ -150,6 +256,14 @@ async function mockExecute(req: ExecuteRequest): Promise<ExecuteResponse> {
 
   if (/while\s*\(?\s*(true|True)\s*\)?/.test(req.code)) {
     return { status: "TIMEOUT", output: "", error: "Execution exceeded the 5000 ms time limit.", executionTimeMs: 5000 };
+  }
+  if (req.code.includes("MEMORY_TEST")) {
+    return {
+      status: "MEMORY_EXCEEDED",
+      output: "",
+      error: "Execution exceeded the mock memory limit.",
+      executionTimeMs: 8,
+    };
   }
   if (req.code.includes("raise") || req.code.includes("throw")) {
     return {

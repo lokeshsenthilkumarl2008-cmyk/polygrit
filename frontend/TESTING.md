@@ -32,10 +32,12 @@ Run with `VITE_USE_MOCK=true` unless a step says "real backend".
 - [ ] Green live dot shows on the tab while running
 - [ ] Export CSV downloads a file that opens correctly
 - [ ] Reset metrics clears everything
+- [ ] View loads persisted code, output, and error for a selected run
+- [ ] Deleting an individual run requires confirmation and refreshes metrics
 - [ ] Status bar shows Runs and Avg
 
 ## Compare
-- [ ] Run comparison shows two bars and a speedup headline
+- [ ] Measure execution shows engine time versus actual API response time
 - [ ] Averages and history table update after each comparison
 - [ ] Empty editor shows a warning, Reset clears results
 
@@ -62,6 +64,8 @@ Run with `VITE_USE_MOCK=true` unless a step says "real backend".
 - [ ] Python, Java and JavaScript each return real output
 - [ ] Infinite loop returns TIMEOUT
 - [ ] Scripts save, load and delete through /api/scripts
+- [ ] Script update uses PUT and remains stored after a backend restart
+- [ ] Run details load by history ID and individual run deletion refreshes metrics
 - [ ] No CORS error in the browser console
 
 ## Result

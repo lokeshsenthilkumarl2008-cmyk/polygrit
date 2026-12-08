@@ -49,7 +49,12 @@ export default function ScriptsPanel({
         <div className="console-empty metrics-empty">Loading scripts...</div>
       )}
 
-      
+      {!isLoading && scripts.length === 0 && !error && (
+        <div className="console-empty metrics-empty">
+          No saved scripts yet. Save the active editor tab to keep a script here.
+        </div>
+      )}
+
       <ul className="scripts-list">
         {scripts.map((s) => (
           <li key={s.id} className={`script-item ${s.id === activeScriptId ? "current" : ""}`}>
